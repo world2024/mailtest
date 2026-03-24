@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Outlook 登录测试工具</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>批量任务详情</h1>
+            <p class="subtitle">上传账号文件，实时查看检测进度与结果状态</p>
+        </header>
+
+        <main class="main-content">
+            <!-- 左侧：配置面板 -->
+            <aside class="config-panel">
+                <div class="panel-header">⚙️ 测试配置</div>
+                
+                <!-- 文件上传 -->
+                <div class="config-section">
+                    <h3>1. 选择账号文件</h3>
+                    <div class="upload-area" id="uploadArea">
+                        <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        <p>拖放文件到此或点击选择</p>
+                        <small>支持 .txt 格式，每行一个账号</small>
+                    </div>
+                    <input type="file" id="fileInput" accept=".txt" style="display: none;">
+                    <div id="fileInfo" class="file-info" style="display: none;">
+                        <div class="file-name" id="fileName"></div>
+                        <div class="file-stats"><span id="accountCount">0</span> 个账号</div>
+                    </div>
+                </div>
+
+                <!-- OAuth 配置 -->
+                <div class="config-section is-hidden" id="oauthSection">
+                    <h3>2. OAuth 配置</h3>
+                    <div class="form-group">
+                        <label for="clientId">Client ID</label>
+                        <input type="text" id="clientId" value="c8d53872-cc36-4a5c-bd60-35aa87248407" 
+                               placeholder="应用 Client ID">
+                    </div>
+                    <div class="form-group">
+                        <label for="tenant">租户 ID</label>
+                        <input type="text" id="tenant" value="organizations" 
+                               placeholder="organizations 或租户 ID">
+                    </div>
+                </div>
+
+                <!-- 代理配置 -->
+                <div class="config-section">
+                    <h3>3. 代理配置</h3>
+                    
+                    <div class="form-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="useProxy">
+                            <span>启用代理模式</span>
+                        </label>
+                    </div>
+
+                    <div id="proxySettings" style="display: none;">
+                        <div class="form-group">
+                            <label for="proxyType">代理类型</label>
+                            <select id="proxyType">
+                                <option value="auto">自动获取（公共代理池）</option>
+                                <option value="fixed">使用固定代理</option>
+                            </select>
+                        </div>
+
+                        <div id="fixedProxySection" style="display: none;">
+                            <div class="form-group">
+                                <label for="fixedProxy">固定代理地址</label>
+                                <input type="text" id="fixedProxy" placeholder="例如: http://127.0.0.1:17880">
+                                <small>本地 sing-box: http://127.0.0.1:17880</small>
+                            </div>
+                        </div>
+
+                        <div id="autoProxySection">
+                            <div class="form-group">
+                                <label for="proxyCount">目标代理数量</label>
+                                <input type="number" id="proxyCount" value="20" min="1" max="100">
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="proxyTimeout">代理超时时间（秒）</label>
+                            <input type="number" id="proxyTimeout" value="8" step="0.5" min="1">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 操作按钮 -->
+                <div class="config-section">
+                    <button id="startBtn" class="btn btn-primary btn-large" disabled>
+                        <span class="btn-icon">▶️</span>
+                        <span>开始测试</span>
+                    </button>
+                    <button id="stopBtn" class="btn btn-secondary btn-large" style="display: none;">
+                        <span class="btn-icon">⏹️</span>
+                        <span>停止</span>
+                    </button>
+                </div>
+
+                <!-- 结果下载 -->
+                <div class="config-section">
+                    <h3>📥 历史结果</h3>
+                    <div id="resultsList" class="results-list"></div>
+                </div>
+            </aside>
+
+            <section class="output-panel">
+                <div class="task-title-row">
+                    <h2 id="taskTitle">批量任务详情</h2>
+                    <span id="taskHint" class="task-hint">等待开始</span>
+                </div>
+
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-label">总数/完成</div>
+                        <div class="metric-value"><span id="metricTotal">0</span>/<span id="metricDone">0</span></div>
+                    </div>
+                    <div class="metric-card success">
+                        <div class="metric-label">成功/失败</div>
+                        <div class="metric-value"><span id="metricSuccess">0</span>/<span id="metricFail">0</span></div>
+                    </div>
+                    <div class="metric-card score">
+                        <div class="metric-label">成功率</div>
+                        <div class="metric-value" id="metricRate">0%</div>
+                    </div>
+                    <div class="metric-card retry">
+                        <div class="metric-label">已重试</div>
+                        <div class="metric-value" id="metricRetry">0</div>
+                    </div>
+                </div>
+
+                <div class="result-table-wrap">
+                    <table class="result-table">
+                        <thead>
+                            <tr>
+                                <th>邮箱</th>
+                                <th>代理</th>
+                                <th>状态</th>
+                                <th>结果</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resultBody">
+                            <tr class="empty-row" id="emptyRow">
+                                <td colspan="4">尚无结果，点击左侧“开始测试”后实时显示</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="log-dock">
+                    <div class="panel-header">
+                        📋 运行日志
+                        <div class="log-actions">
+                            <button id="toggleLogBtn" class="btn-log" title="折叠/展开日志">展开</button>
+                            <button id="clearBtn" class="btn-clear" title="清空输出">✕</button>
+                        </div>
+                    </div>
+                    <div id="logPanel" class="log-panel collapsed">
+                        <div id="output" class="output-content"></div>
+                        <div id="loadingSpinner" style="display: none;" class="loading-spinner">
+                            <div class="spinner"></div>
+                            <p>后台运行中...</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
